@@ -1,0 +1,300 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Приложение погоды</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #74ebd5, #ACB6E5);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .weather-card {
+            background: white;
+            width: 100%;
+            max-width: 380px;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .search {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+            min-width: 0;
+        }
+
+        button {
+            padding: 12px 15px;
+            border: none;
+            border-radius: 8px;
+            background: #5b8def;
+            color: white;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #376bd0;
+        }
+
+        #city {
+            color: #444;
+            margin-bottom: 10px;
+        }
+
+        #icon {
+            font-size: 65px;
+            margin: 15px 0;
+        }
+
+        #temperature {
+            font-size: 48px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        #description {
+            color: #777;
+            margin: 10px 0 25px;
+        }
+
+        .details {
+            display: flex;
+            justify-content: space-around;
+            gap: 10px;
+            background: #f3f6fc;
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        .detail {
+            font-size: 14px;
+            color: #555;
+        }
+
+        .detail span {
+            display: block;
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+            margin-top: 8px;
+        }
+
+        #message {
+            color: #e74c3c;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        #updated {
+            color: #999;
+            font-size: 12px;
+            margin-top: 18px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="weather-card">
+
+        <h1>🌤 Погода</h1>
+
+        <div class="search">
+            <input
+                type="text"
+                id="cityInput"
+                placeholder="Введите город..."
+            >
+            <button id="searchButton">Найти</button>
+        </div>
+
+        <h2 id="city">Москва</h2>
+
+        <div id="icon">🌤️</div>
+
+        <div id="temperature">--°C</div>
+
+        <p id="description">Загрузка погоды...</p>
+
+        <div class="details">
+
+            <div class="detail">
+                💧 Влажность
+                <span id="humidity">--%</span>
+            </div>
+
+            <div class="detail">
+                💨 Ветер
+                <span id="wind">-- км/ч</span>
+            </div>
+
+        </div>
+
+        <p id="message"></p>
+        <p id="updated"></p>
+
+    </div>
+
+    <script>
+        const cityInput = document.getElementById("cityInput");
+        const searchButton = document.getElementById("searchButton");
+
+        // Определяем описание погоды
+        function getWeatherDescription(code) {
+            const weather = {
+                0: ["Ясно", "☀️"],
+                1: ["Преимущественно ясно", "🌤️"],
+                2: ["Переменная облачность", "⛅"],
+                3: ["Облачно", "☁️"],
+                45: ["Туман", "🌫️"],
+                48: ["Изморозь", "🌫️"],
+                51: ["Лёгкая морось", "🌦️"],
+                53: ["Морось", "🌦️"],
+                55: ["Сильная морось", "🌧️"],
+                61: ["Небольшой дождь", "🌧️"],
+                63: ["Дождь", "🌧️"],
+                65: ["Сильный дождь", "🌧️"],
+                71: ["Небольшой снег", "🌨️"],
+                73: ["Снег", "❄️"],
+                75: ["Сильный снег", "❄️"],
+                80: ["Ливень", "🌧️"],
+                81: ["Сильный ливень", "🌧️"],
+                82: ["Очень сильный ливень", "⛈️"],
+                95: ["Гроза", "⛈️"],
+                96: ["Гроза с градом", "⛈️"],
+                99: ["Сильная гроза с градом", "⛈️"]
+            };
+
+            return weather[code] || ["Неизвестная погода", "🌡️"];
+        }
+
+        // Получаем координаты города
+        async function getWeather(cityName) {
+            const message = document.getElementById("message");
+
+            message.textContent = "Загрузка...";
+
+            try {
+                // Ищем город
+                const geoUrl =
+                    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=ru&format=json`;
+
+                const geoResponse = await fetch(geoUrl);
+
+                if (!geoResponse.ok) {
+                    throw new Error("Ошибка поиска города");
+                }
+
+                const geoData = await geoResponse.json();
+
+                if (!geoData.results || geoData.results.length === 0) {
+                    throw new Error("Город не найден!");
+                }
+
+                const city = geoData.results[0];
+
+                const latitude = city.latitude;
+                const longitude = city.longitude;
+
+                // Получаем погоду
+                const weatherUrl =
+                    `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`;
+
+                const weatherResponse = await fetch(weatherUrl);
+
+                if (!weatherResponse.ok) {
+                    throw new Error("Не удалось получить погоду");
+                }
+
+                const weatherData = await weatherResponse.json();
+
+                const current = weatherData.current;
+
+                // Получаем описание и иконку
+                const result = getWeatherDescription(current.weather_code);
+
+                // Выводим данные на страницу
+                document.getElementById("city").textContent =
+                    city.name + ", " + city.country;
+
+                document.getElementById("icon").textContent = result[1];
+
+                document.getElementById("temperature").textContent =
+                    Math.round(current.temperature_2m) + "°C";
+
+                document.getElementById("description").textContent =
+                    result[0];
+
+                document.getElementById("humidity").textContent =
+                    current.relative_humidity_2m + "%";
+
+                document.getElementById("wind").textContent =
+                    current.wind_speed_10m + " км/ч";
+
+                document.getElementById("updated").textContent =
+                    "Обновлено: " + current.time.replace("T", " ");
+
+                message.textContent = "";
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        // Обработчик кнопки
+        searchButton.addEventListener("click", function() {
+            const cityName = cityInput.value.trim();
+
+            if (cityName === "") {
+                document.getElementById("message").textContent =
+                    "Введите название города!";
+                return;
+            }
+
+            getWeather(cityName);
+        });
+
+        // Поиск при нажатии Enter
+        cityInput.addEventListener("keydown", function(event) {
+            if (event.key === "Enter") {
+                searchButton.click();
+            }
+        });
+
+        // Загружаем погоду в Москве при запуске
+        getWeather("Москва");
+    </script>
+
+</body>
+</html>
